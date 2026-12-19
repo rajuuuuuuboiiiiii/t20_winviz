@@ -1,0 +1,17 @@
+# Data is downloaded by src/download.py; never commit it (size + it is reproducible).
+data/raw/
+data/processed/
+# Trained models are rebuilt by src/train.py.
+models/
+# Python caches and virtual environments.
+__pycache__/
+*.pyc
+.venv/
+venv/
+# Editor / OS clutter.
+.ipynb_checkpoints/
+.DS_Store
+.vscode/
+.idea/
+# Secrets for the optional live demo (Phase 8). Never commit API keys.
+.env

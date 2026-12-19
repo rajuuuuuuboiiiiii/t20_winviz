@@ -1,0 +1,39 @@
+== gbm: single-feature permutation (validation log loss increase)
+        feature  log_loss_increase    std
+            rrr             0.7243 0.0026
+    runs_needed             0.1856 0.0020
+   wickets_lost             0.1167 0.0007
+            crr             0.0576 0.0005
+         is_ipl             0.0096 0.0002
+balls_remaining             0.0057 0.0004
+== gbm: grouped permutation
+                                     group  log_loss_increase    std
+chase difficulty (runs_needed + rrr + crr)             1.2391 0.0034
+                              wickets_lost             0.1180 0.0009
+                                    is_ipl             0.0097 0.0002
+                           balls_remaining             0.0056 0.0002
+
+== logistic: single-feature permutation (validation log loss increase)
+        feature  log_loss_increase    std
+            rrr             0.4777 0.0060
+    runs_needed             0.2404 0.0016
+   wickets_lost             0.1636 0.0009
+            crr             0.0137 0.0001
+         is_ipl             0.0089 0.0002
+balls_remaining             0.0001 0.0000
+== logistic: grouped permutation
+                                     group  log_loss_increase    std
+chase difficulty (runs_needed + rrr + crr)             0.9741 0.0061
+                              wickets_lost             0.1653 0.0015
+                                    is_ipl             0.0089 0.0002
+                           balls_remaining             0.0001 0.0000
+
+== logistic coefficients (standardized: change per 1 train SD)
+        feature  coef_per_sd  sd_on_train  odds_ratio_per_sd
+    runs_needed       -1.313       50.240              0.269
+balls_remaining       -0.009       33.124              0.991
+   wickets_lost       -1.248        2.254              0.287
+            rrr       -5.702       16.022              0.003
+            crr        0.217        2.576              1.243
+         is_ipl        0.249        0.483              1.283
+intercept: -0.712
