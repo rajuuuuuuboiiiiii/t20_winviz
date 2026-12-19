@@ -7,6 +7,11 @@ Usage (from the repo root):
     # A real tied match that went to a super over:
     python -m src.live_client --replay data/raw/ipl/1216517.json --competition ipl
 
+    # A real provider (key in an environment variable, never in git):
+    export SPORTMONKS_API_TOKEN=...   # or CRICKETDATA_API_KEY=...
+    python -m src.live_client --provider sportmonks --match-id <fixture id> \
+        --competition ipl --interval 30 --max-polls 300
+
     # Any HTTP API described by a mapping file (here: the local mock API):
     export MOCK_API_KEY=demo
     python -m src.live_client --mapping config/live_mapping_mock.json \
@@ -28,7 +33,8 @@ import pandas as pd
 
 from src.config import BALLS_PER_INNINGS, REPORTS_DIR
 from src.features import add_features
-from src.live_sources import MappedJsonSource, ReplaySource, SourceError
+from src.live_sources import (CricketDataSource, MappedJsonSource, ReplaySource,
+                               SourceError, SportmonksSource)
 from src.models import load_models, predict
 
 LIVE_DIR = REPORTS_DIR / "live"
@@ -190,6 +196,8 @@ def main():
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--replay", help="Cricsheet JSON file to replay as a live feed")
     src.add_argument("--mapping", help="mapping JSON for an HTTP API (see config/)")
+    src.add_argument("--provider", choices=["cricketdata", "sportmonks"],
+                     help="built-in adapter; key from CRICKETDATA_API_KEY / SPORTMONKS_API_TOKEN")
     ap.add_argument("--match-id", help="provider's match id (with --mapping)")
     ap.add_argument("--competition", choices=["ipl", "t20i"], required=True,
                     help="sets the model's is_ipl input")
@@ -209,8 +217,13 @@ def main():
             match_id, interval = source.match_id, args.interval if args.interval is not None else 0
         else:
             if not args.match_id:
-                ap.error("--match-id is required with --mapping")
-            source = MappedJsonSource(args.mapping, args.match_id)
+                ap.error("--match-id is required with --mapping or --provider")
+            if args.provider == "cricketdata":
+                source = CricketDataSource(args.match_id)
+            elif args.provider == "sportmonks":
+                source = SportmonksSource(args.match_id)
+            else:
+                source = MappedJsonSource(args.mapping, args.match_id)
             match_id, interval = args.match_id, args.interval if args.interval is not None else 30
     except (SourceError, ValueError, FileNotFoundError) as e:
         raise SystemExit(f"cannot start: {e}")

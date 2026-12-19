@@ -1,21 +1,34 @@
 # Phase 8: live demo
 
-**Status (19 Dec 2026):** the live client, the replay and mock sources, the live plot and the self-test are built and were run. **No real provider has been connected.** The build session could not reach CricketData.org or Sportmonks (both blocked by the session's network allowlist; their docs sites didn't resolve either), and there's no API key. Everything below that concerns a real provider is a checklist for you to fill from their docs, not a fact I verified.
+**Status (19 Dec 2026):** the live client, both provider adapters, the replay and mock sources, the live plot and the self-test are built and were run. Both real APIs were called and their error responses handled correctly. **No real match has been predicted live yet**, because that needs your API key. CricketData and Sportmonks take the key as a URL parameter, and this environment's credential mechanism can only add headers, so the first real run has to happen on your machine (see the end).
 
-## 8.1 Choosing a source: what I could not verify
+## 8.1 Choosing a source: what the providers' own pages say
 
-You asked me not to assume prices or limits from memory, and I couldn't read either site. So this table lists **what to look up**, not answers.
+Read from cricketdata.org and docs.sportmonks.com / sportmonks.com on 19 Dec 2026. Prices change, so re-check before paying.
 
-| Question | CricketData.org (api.cricapi.com) | Sportmonks Cricket API | Why it matters |
-|---|---|---|---|
-| Ball-by-ball on the free tier? | check pricing page | check plans page | Without it you only get the score, which is enough for this model, since the model uses aggregate state only |
-| Request limit (per day / per hour) | check | check | A 20-over chase is ~90 minutes. Polling every 30 s is ~180 calls per match |
-| How late data arrives | check docs or measure | check docs or measure | Measure it yourself: compare `provider_time` with the TV clock and use `--max-lag` |
-| Which competitions are covered (IPL? T20Is?) | check | check (free plans are often league-limited, so verify) | The model knows only IPL and men's T20Is |
-| Attribution / display / caching terms | check terms page | check terms page | A public demo shows their data, so the terms decide what you may publish |
-| How the key is passed (query param or header) | check | check | Goes in the mapping file's `url`; the key itself stays in an environment variable |
+| | CricketData.org | Sportmonks Cricket API v2 |
+|---|---|---|
+| Live endpoint | `https://api.cricapi.com/v1/currentMatches?apikey=KEY&offset=0` (all current matches in one call) | `https://cricket.sportmonks.com/api/v2.0/fixtures/{id}?api_token=KEY&include=runs` (also `livescores`) |
+| Ball-by-ball | Paid plans ("Ball by Ball" listed under paid). The pricing page also says "FREE vs PAID changes usage volume, not data type", which contradicts that. **Unclear** | Included on every paid plan ("Ball by ball is not a premium upgrade") |
+| Free tier | "Lifetime Free", 100 hits per day | Pricing page: paid plans only, with a 14-day free trial. Docs page (last updated ~1 year ago): a free plan covering T20Is, BBL and CSA T20 Challenge. **Conflict: trust the pricing page and confirm at signup** |
+| Paid plans | $5.99 / $12.99 / $29.99 / $64.99 a month for 2,000 / 10,000 / 100,000 / unlimited hits a day | €29 (20+ leagues incl. IPL, BBL, PSL, Blast, ICC T20 World Cups), €75 (60+ leagues, adds T20Is/ODIs), €129 (all 100+), ex VAT |
+| Rate limit | Hits per day (above) | 2,000 calls per hour per endpoint; HTTP 429 when exceeded, reset an hour after the first call |
+| Latency | "data is always a few minutes behind real-time" (pricing page) vs "within 1 minute of the event" (live-score guide), entered manually by their team | "Live scores, minute to minute" (marketing). No number given: measure it |
+| Errors | HTTP 200 with `{"status":"failure","reason":"Invalid API Key"}` (confirmed live) | HTTP 401 `Unauthenticated`, 403 plan, 404, 429 (docs, and 401 confirmed live) |
+| Terms | Not read in detail: read https://cricketdata.org/terms-of-use/ before publishing anything | Not read in detail: read the Terms of Service linked from the pricing page |
 
-My view, which you should check against the docs: this model only needs **runs, wickets, legal balls and the target**, so a plain live-score endpoint is enough and ball-by-ball is a nice-to-have. Pick whichever provider gives that for your competitions with enough calls per match on a plan you can afford, and whose terms let you show the curve publicly.
+**What the budget means:** one T20 chase is about 90 minutes. Polling every 30 s is about 180 calls. CricketData's free 100 a day doesn't cover one full chase at 30 s, but it does at 60 s (~90 calls) if that's your only use that day. Sportmonks' 2,000 an hour is plenty, but costs at least €29 a month after the trial, and IPL needs at least that plan.
+
+**My recommendation:** to build and rehearse a demo, start with CricketData's free key and poll every 60 s. This model only needs runs, wickets, overs and the target, which `currentMatches` gives. Move to Sportmonks only if you need a firm latency or IPL coverage you can rely on.
+
+### Field names: verified vs assumed
+
+| Adapter | Verified from docs or live pages | Assumed (checked automatically on the first real response) |
+|---|---|---|
+| `CricketDataSource` | `status`, `data`, `id`, `score` list; per-team "Inning 1" labels; revision text "N Overs game ... target T" | score keys `r`, `w`, `o`, `inning` (shown only in an image we couldn't load) |
+| `SportmonksSource` | `status` ("1st Innings", "Finished"), `note`, `super_over`, `winner_team_id`, `rpc_target`, `rpc_overs`, `include=runs` | runs keys `team_id`, `inning`, `score`, `wickets`, `overs`; and that `rpc_target`/`rpc_overs` mean the revised target and overs (not defined in the docs) |
+
+If an assumed key is wrong, the client stops on the first poll with "expected keys [...] not found; the response has [...]". Edit the constant at the top of that class in `src/live_sources.py`.
 
 ## 8.2 Mapping the fields: where a provider can differ from Phase 1
 
@@ -35,11 +48,11 @@ Write one mapping file per provider by copying `config/live_mapping_mock.json` a
 
 | File | What it does |
 |---|---|
-| `src/live_sources.py` | `ReplaySource` (a Cricsheet file as a fake feed, with injectable faults), `MappedJsonSource` (any HTTP JSON API plus a mapping file), `overs_to_legal_balls`, `get_path`, and `SourceError` (`retry_after`, `fatal`) |
+| `src/live_sources.py` | `CricketDataSource` and `SportmonksSource` (real providers), `ReplaySource` (a Cricsheet file as a fake feed, with injectable faults), `MappedJsonSource` (any HTTP JSON API plus a mapping file), `overs_to_legal_balls`, `get_path`, and `SourceError` (`retry_after`, `fatal`) |
 | `src/live_client.py` | Poll loop: fetch, check the transition, decide whether the model may be used, predict with the saved gradient-boosting model, append to `reports/live/<id>.csv`. It survives network errors, 429s and missing fields, and stops on a bad key, a decided chase, a super over, or `--max-polls` |
 | `src/live_plot.py` | Redraws the curve from the CSV, once or every N seconds (`--watch`). Warnings show as orange ticks. The line breaks where the model was not used |
 | `src/mock_api.py` | Local HTTP server in a **made-up** response shape that misbehaves on purpose: 429 on every 7th call, a missing field on call 20, 401 on a wrong key |
-| `src/live_selftest.py` | Unit checks, then proves the live path gives the same probability as the batch pipeline for every state of a replayed match |
+| `src/live_selftest.py` | Unit checks; provider adapters on synthetic responses (target derivation, rain revision, super over, wrong key names); then proves the live path gives the same probability as the batch pipeline for every state of a replayed match |
 
 **The API key:** the mapping names an environment variable (`api_key_env`), never the key. `.env` is in `.gitignore`. Set the key with `export NAME=...` in your shell.
 
@@ -91,4 +104,28 @@ python -m src.live_plot reports/live/1426274_http.csv --watch 2
 
 Results: self-test 123/123 states equal to the batch model (max difference 5e-05, from rounding). All four injected faults plus the real super over were detected. Over HTTP: 20 rate-limit responses waited out, the missing field reported and survived, wrong and missing keys stopped with a clear message, and 123 rows written.
 
-**For a real match:** copy the mapping file, fill the paths from the provider's docs, set the key in an environment variable, and run the client with `--interval 30` and a `--max-polls` that fits your daily quota. The replays use a 2024 validation match and a 2020 tied match, not your 2025–26 test seasons, so the one-shot test is still untouched.
+Against the real servers, with a deliberately invalid key (no key of yours was used):
+
+```bash
+CRICKETDATA_API_KEY=invalid-test-key python -m src.live_client --provider cricketdata --match-id x --competition ipl --max-polls 1
+```
+
+prints `CricketData: Invalid API Key`, then `stopping: cannot recover`. The same with `--provider sportmonks` prints `HTTP 401: check the API key and your plan`.
+
+**Your first real match, on your own machine:** sign up for a CricketData free key, then:
+
+```bash
+export CRICKETDATA_API_KEY=your-key-here
+```
+
+Find the match id in the `currentMatches` response, then:
+
+```bash
+python -m src.live_client --provider cricketdata --match-id <id> --competition ipl --interval 60 --max-polls 95
+```
+
+```bash
+python -m src.live_plot reports/live/<id>.csv --watch 30
+```
+
+Afterwards, compare the final row with the official scorecard (that's the self-consistency check the client can't do), and note how far `polled_at` lagged the TV. The replays use a 2024 validation match and a 2020 tied match, not your 2025–26 test seasons, so the one-shot test is still untouched.

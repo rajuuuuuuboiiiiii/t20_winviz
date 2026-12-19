@@ -18,7 +18,8 @@ import pandas as pd
 
 from src.features import load_dataset
 from src.live_client import run
-from src.live_sources import ReplaySource, get_path, overs_to_legal_balls
+from src.live_sources import (CricketDataSource, ReplaySource, SourceError, SportmonksSource,
+                               get_path, overs_to_legal_balls)
 from src.models import load_models, predict
 
 
@@ -36,6 +37,43 @@ def unit_checks():
     assert get_path(body, "a.b.1.c") == 2
     assert get_path(body, "a.b.5.c") is None and get_path(body, "a.x") is None
     print("PASS unit checks (overs parser, path reader)")
+
+
+def adapter_checks():
+    """Provider adapters on SYNTHETIC responses shaped like the documented ones.
+    These test our logic (target, revisions, super overs, bad key names), not the
+    providers' real field names, which only a live response can confirm."""
+    cd = CricketDataSource.__new__(CricketDataSource)
+    cd.match_id = "m1"
+    k = CricketDataSource.SCORE_KEYS
+    sc = lambda r, w, o, inn: {k["runs"]: r, k["wickets"]: w, k["overs"]: o, k["inning"]: inn}
+    st = cd.state_from_match({"id": "m1", "status": "Team B need 30 runs",
+                              "score": [sc(180, 6, "20", "Team A Inning 1"),
+                                        sc(151, 4, "15.2", "Team B Inning 1")]})
+    assert (st["innings"], st["target_runs"], st["legal_balls"], st["batting_team"]) == \
+        (2, 181, 92, "Team B"), st
+    st = cd.state_from_match({"id": "m1", "status": "17 Overs game due to rain, target 169",
+                              "score": [sc(163, 6, "17", "A Inning 1"), sc(100, 3, "12", "B Inning 1")]})
+    assert (st["target_runs"], st["target_overs"]) == (169, 17), st
+    try:
+        cd.state_from_match({"id": "m1", "status": "", "score": [{"runs": 1}, {"runs": 2}]})
+        raise AssertionError("wrong key names should be fatal")
+    except SourceError as e:
+        assert e.fatal and "the response has" in str(e)
+
+    sm = SportmonksSource.__new__(SportmonksSource)
+    sm.match_id = "f1"
+    k = SportmonksSource.RUN_KEYS
+    run = lambda t, i, r, w, o: {k["team"]: t, k["inning"]: i, k["runs"]: r, k["wickets"]: w, k["overs"]: o}
+    fx = {"status": "2nd Innings", "note": "", "super_over": False, "winner_team_id": None,
+          "rpc_target": None, "rpc_overs": None,
+          "runs": [run(40, 1, 200, 5, 20), run(41, 2, 120, 3, 13.4)]}
+    st = sm.state_from_fixture(fx)
+    assert (st["innings"], st["target_runs"], st["legal_balls"], st["target_overs"]) == (2, 201, 82, 20), st
+    st = sm.state_from_fixture({**fx, "rpc_target": 150, "rpc_overs": "15"})
+    assert (st["target_runs"], st["target_overs"]) == (150, 15), st
+    assert sm.state_from_fixture({**fx, "super_over": True})["innings"] == 3
+    print("PASS provider adapters on synthetic responses (target, revision, super over, bad keys)")
 
 
 def consistency(match_json: Path):
@@ -69,4 +107,5 @@ def consistency(match_json: Path):
 
 if __name__ == "__main__":
     unit_checks()
+    adapter_checks()
     consistency(Path(sys.argv[1] if len(sys.argv) > 1 else "data/raw/ipl/1426274.json"))

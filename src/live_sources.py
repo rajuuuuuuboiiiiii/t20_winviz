@@ -277,3 +277,142 @@ class MappedJsonSource:
         state.setdefault("note", "")
         state["note"] = state["note"] or ""
         return state
+
+
+# ======================================================================= real providers
+# Read from the providers' own pages on 19 Dec 2026 (see docs/phase8_live.md).
+# Names marked UNVERIFIED could not be confirmed from the docs we could reach.
+# Each adapter checks them on the first response and, if they are wrong, stops
+# with a message listing the keys the API actually returned, so fixing a wrong
+# name is a one-line change, never a silent wrong prediction.
+
+def _check_keys(obj: dict, needed: dict, where: str):
+    missing = [v for v in needed.values() if v not in obj]
+    if missing:
+        raise SourceError(f"{where}: expected keys {missing} not found; the response has "
+                          f"{sorted(obj)}. Edit the key names at the top of this adapter.",
+                          fatal=True)
+
+
+class CricketDataSource:
+    """CricketData.org (formerly CricAPI), free 'currentMatches' endpoint.
+
+    Verified: URL and ?apikey= parameter; errors come back as HTTP 200 with
+    {"status": "failure", "reason": ...}; each match has a "score" list; each
+    team's innings is labelled "Inning 1", so the chase is the SECOND score entry,
+    not "inning 2"; a rain revision appears only in the status text, e.g.
+    "17 Overs game due to rain, target 169". There is no target field, so the
+    target is first-innings runs + 1 unless the status text gives one.
+    """
+
+    URL = "https://api.cricapi.com/v1/currentMatches?apikey={key}&offset=0"
+    SCORE_KEYS = {"runs": "r", "wickets": "w", "overs": "o", "inning": "inning"}  # UNVERIFIED
+    MATCH_KEYS = {"id": "id", "status": "status", "score": "score"}               # "score" verified
+    KEY_ENV = "CRICKETDATA_API_KEY"
+
+    def __init__(self, match_id):
+        self.match_id = str(match_id)
+        self.key = os.environ.get(self.KEY_ENV, "").strip()
+        if not self.key:
+            raise SourceError(f"set {self.KEY_ENV} (export {self.KEY_ENV}=...)", fatal=True)
+
+    def fetch(self) -> dict:
+        body = http_get_json(self.URL.format(key=urllib.parse.quote(self.key)))
+        if body.get("status") != "success":
+            reason = str(body.get("reason", body.get("status")))
+            fatal = "api key" in reason.lower()        # "Invalid API Key" (verified)
+            raise SourceError(f"CricketData: {reason}", fatal=fatal,
+                              retry_after=None if fatal else 300.0)
+        matches = body.get("data") or []
+        match = next((m for m in matches if str(m.get("id")) == self.match_id), None)
+        if match is None:
+            raise SourceError(f"match {self.match_id} is not in currentMatches right now",
+                              retry_after=120.0)
+        _check_keys(match, self.MATCH_KEYS, "CricketData match")
+        return self.state_from_match(match)
+
+    def state_from_match(self, match: dict) -> dict:
+        k = self.SCORE_KEYS
+        scores = match.get(self.MATCH_KEYS["score"]) or []
+        status = str(match.get(self.MATCH_KEYS["status"], ""))
+        low = status.lower()
+        for s in scores:
+            _check_keys(s, k, "CricketData score entry")
+        base = {"match_id": self.match_id, "provider_time": None, "note": status,
+                "complete": " won " in f" {low} " or "tied" in low or "no result" in low,
+                "target_overs": 20}
+        if len(scores) < 2:          # first innings (or not started)
+            s = scores[0] if scores else {k["runs"]: 0, k["wickets"]: 0, k["overs"]: 0,
+                                          k["inning"]: ""}
+            return {**base, "innings": 1, "batting_team": str(s[k["inning"]]).split(" Inning")[0],
+                    "target_runs": None, "runs": int(s[k["runs"]]), "wickets": int(s[k["wickets"]]),
+                    "legal_balls": overs_to_legal_balls(s[k["overs"]])}
+        first, chase = scores[0], scores[1]
+        target = int(first[k["runs"]]) + 1
+        m = re.search(r"target (\d+)", low)
+        if m:
+            target = int(m.group(1))
+        m = re.search(r"(\d+) overs game", low)
+        if m:
+            base["target_overs"] = int(m.group(1))
+        innings = 3 if (len(scores) > 2 or "super over" in low) else 2
+        return {**base, "innings": innings,
+                "batting_team": str(chase[k["inning"]]).split(" Inning")[0],
+                "target_runs": target, "runs": int(chase[k["runs"]]),
+                "wickets": int(chase[k["wickets"]]),
+                "legal_balls": overs_to_legal_balls(chase[k["overs"]])}
+
+
+class SportmonksSource:
+    """Sportmonks Cricket API v2, fixture by id with the 'runs' include.
+
+    Verified: base URL, ?api_token=, HTTP codes (401 bad token, 403 plan, 429
+    rate limit), fixture fields status ("1st Innings", "Finished"), note,
+    super_over, winner_team_id, rpc_target, rpc_overs. The docs do not define
+    rpc_target / rpc_overs; we treat a non-null value as a revised target
+    (ASSUMPTION, check against a rain-affected match).
+    """
+
+    URL = ("https://cricket.sportmonks.com/api/v2.0/fixtures/{id}"
+           "?api_token={key}&include=runs")
+    RUN_KEYS = {"team": "team_id", "inning": "inning", "runs": "score",
+                "wickets": "wickets", "overs": "overs"}                  # UNVERIFIED
+    KEY_ENV = "SPORTMONKS_API_TOKEN"
+
+    def __init__(self, match_id):
+        self.match_id = str(match_id)
+        self.key = os.environ.get(self.KEY_ENV, "").strip()
+        if not self.key:
+            raise SourceError(f"set {self.KEY_ENV} (export {self.KEY_ENV}=...)", fatal=True)
+
+    def fetch(self) -> dict:
+        body = http_get_json(self.URL.format(id=urllib.parse.quote(self.match_id),
+                                             key=urllib.parse.quote(self.key)))
+        return self.state_from_fixture(body.get("data") or {})
+
+    def state_from_fixture(self, fx: dict) -> dict:
+        k = self.RUN_KEYS
+        runs = fx.get("runs") or []
+        if isinstance(runs, dict):          # some APIs wrap includes as {"data": [...]}
+            runs = runs.get("data") or []
+        for r in runs:
+            _check_keys(r, k, "Sportmonks runs entry")
+        runs = sorted(runs, key=lambda r: r[k["inning"]])
+        status = str(fx.get("status", ""))
+        base = {"match_id": self.match_id, "provider_time": None,
+                "note": f"{status} {fx.get('note', '')}".strip(),
+                "complete": status == "Finished" or fx.get("winner_team_id") is not None}
+        if len(runs) < 2:
+            r = runs[0] if runs else {k["team"]: "", k["runs"]: 0, k["wickets"]: 0, k["overs"]: 0}
+            return {**base, "innings": 1, "batting_team": str(r[k["team"]]),
+                    "target_runs": None, "target_overs": 20, "runs": int(r[k["runs"]]),
+                    "wickets": int(r[k["wickets"]]), "legal_balls": overs_to_legal_balls(r[k["overs"]])}
+        first, chase = runs[0], runs[1]
+        revised = fx.get("rpc_target") is not None
+        return {**base,
+                "innings": 3 if fx.get("super_over") or len(runs) > 2 else 2,
+                "batting_team": str(chase[k["team"]]),
+                "target_runs": int(fx["rpc_target"]) if revised else int(first[k["runs"]]) + 1,
+                "target_overs": int(float(fx["rpc_overs"])) if fx.get("rpc_overs") else 20,
+                "runs": int(chase[k["runs"]]), "wickets": int(chase[k["wickets"]]),
+                "legal_balls": overs_to_legal_balls(chase[k["overs"]])}
