@@ -1,0 +1,21 @@
+{
+  "_comment": "Mapping for src/mock_api.py (a made-up response shape). Copy this file per real provider and fill the paths from that provider's docs.",
+  "url": "http://127.0.0.1:8765/v1/match/{match_id}?apikey={api_key}",
+  "api_key_env": "MOCK_API_KEY",
+  "poll_s": 1,
+  "error_path": "status",
+  "error_values": ["failure", "error"],
+  "error_retry_s": 5,
+  "fields": {
+    "innings": "match.batting.innings",
+    "batting_team": "match.batting.team",
+    "target_runs": "match.target.runs",
+    "target_overs": "match.target.overs",
+    "runs": "match.score.runs",
+    "wickets": "match.score.wkts",
+    "provider_time": "match.updated",
+    "complete": "match.finished",
+    "note": "match.last_event"
+  },
+  "overs_field": "match.score.overs"
+}

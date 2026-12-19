@@ -64,9 +64,21 @@ python -m src.evaluate --split test
 | `src/importance.py` | permutation importance, single and grouped |
 | `src/curves.py` | win-probability curve and "why it moved" bars |
 | `src/bootstrap.py` | match-level bootstrap band for one curve |
+| `src/live_client.py` | Phase 8: poll a live feed, predict, append to `reports/live/*.csv` |
+| `src/live_sources.py` | Phase 8: replay source (offline) and mapping-driven HTTP source |
+| `src/live_plot.py` | Phase 8: redraw the live curve, optionally every N seconds |
+| `src/mock_api.py`, `src/live_selftest.py` | Phase 8: local fake API and live-vs-batch consistency test |
+| `config/live_mapping_mock.json` | where each field lives in an API response; copy one per provider |
+| `docs/phase8_live.md` | Phase 8 status, provider checklist, failure modes |
 | `DECISIONS.md` | every choice, the option not taken, and why |
 | `docs/walkthrough.md` | file-by-file explanation, written for interview prep |
 | `reports/` | metrics CSVs, text summaries, figures |
+
+## Live demo (Phase 8)
+
+Built and tested offline against a replayed match and a local mock API; not yet connected to a real provider. See `docs/phase8_live.md`.
+
+![Live replay with injected feed faults](reports/figures/live_1426274_replay_faults.png)
 
 ## Data and licence
 
