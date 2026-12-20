@@ -5,13 +5,23 @@ Predicts the chance that the chasing side wins a T20 match after every ball of t
 > **Status:** pipeline complete, scored on the validation season (2024). Test seasons (2025–26) not yet scored.
 > The sections marked *(to write)* are for the author to write in their own words (Phase 7).
 
-## Results (validation season 2024, 633 matches, 67,490 balls)
+## Results (validation season 2024, 962 matches, 103,087 balls)
 
 | Model | Log loss | Brier |
 |---|---|---|
-| Always predict the training chase rate (0.491) | 0.691 | 0.249 |
-| Logistic regression | 0.352 | 0.114 |
-| Gradient boosting (monotonic) | **0.332** | **0.109** |
+| Always predict the training chase rate (0.479) | 0.689 | 0.248 |
+| Logistic regression | 0.330 | 0.106 |
+| Gradient boosting (monotonic) | **0.311** | **0.101** |
+
+Log loss by competition (same models):
+
+| Competition | Matches | Logistic | Boosting |
+|---|---|---|---|
+| IPL | 70 | 0.392 | 0.383 |
+| Men's T20I | 563 | 0.344 | 0.327 |
+| Women's T20I | 329 | 0.291 | 0.268 |
+
+Women's T20Is score lowest (easiest) because many are lopsided games between nations of very different strength. The pooled number is an average over three different difficulty levels, so quote the per-competition rows.
 
 Test results go here after the one-shot test run: `reports/metrics_test.csv`.
 
@@ -42,7 +52,7 @@ pip install -r requirements.txt
 ./run_all.sh
 ```
 
-`run_all.sh` downloads the data, parses it, runs the 8 sanity checks, trains, and evaluates on **validation only**. It takes about 10 minutes. Score the test seasons once, by hand:
+`run_all.sh` downloads the data, parses it, runs the 9 sanity checks, trains, and evaluates on **validation only**. It takes about 20 minutes. Score the test seasons once, by hand:
 
 ```bash
 python -m src.evaluate --split test
@@ -55,8 +65,8 @@ python -m src.evaluate --split test
 | `src/config.py` | every fixed choice: paths, edge cases, split years, features |
 | `src/download.py` | fetch Cricsheet zips into `data/raw/` |
 | `src/parse.py` | JSON to one row per delivery (`data/processed/balls.csv.gz`) |
-| `src/checks.py` | 8 assertions on the parsed table |
-| `src/features.py` | run rates, `is_ipl`, the season split |
+| `src/checks.py` | 9 assertions on the parsed table |
+| `src/features.py` | run rates, `is_ipl`, `is_women`, the season split |
 | `src/eda.py` | exploratory plots (train seasons only) |
 | `src/metrics.py` | the single scoring function used for every model |
 | `src/train.py` | logistic baseline, boosting grid, early stopping by season |
@@ -83,4 +93,4 @@ Built and tested offline against a replayed match and a local mock API; not yet 
 
 ## Data and licence
 
-Ball-by-ball data from [Cricsheet](https://cricsheet.org), IPL and men's T20 internationals, downloaded 19 Dec 2026, used under the Open Data Commons Attribution License (ODC-By). The data is not stored in this repository; `src/download.py` fetches it.
+Ball-by-ball data from [Cricsheet](https://cricsheet.org): IPL (2008–2026) and men's and women's T20 internationals, downloaded 19–20 Dec 2026, used under the Open Data Commons Attribution License (ODC-By). The data is not stored in this repository; `src/download.py` fetches it.

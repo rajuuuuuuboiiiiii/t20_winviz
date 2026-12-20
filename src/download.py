@@ -5,6 +5,7 @@ Usage (from the repo root):
 Expected output (counts grow as Cricsheet adds matches):
     ipl: 1243 match files in data/raw/ipl
     t20i: 3685 match files in data/raw/t20i
+    t20i_women: 2257 match files in data/raw/t20i_women
 """
 import urllib.request
 import zipfile

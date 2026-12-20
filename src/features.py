@@ -5,13 +5,13 @@ defined in exactly one place.
 
 Usage (from the repo root):
     python -m src.features
-Expected output (19 Dec 2026 download):
+Expected output (19-20 Dec 2026 download; IPL + men's and women's T20Is):
            matches    rows  chase_win_rate
-    train     2732  307801           0.491
-    valid      633   67490           0.438
-    test      1135  121502           0.477
-    rows with balls_remaining == 0: 4
-Note the row-level win rate (0.491) is below the match-level one (0.519): lost
+    train     3675  407815           0.479
+    valid      962  103087           0.436
+    test      1939  208563           0.444
+    rows with balls_remaining == 0: 11
+Note the row-level win rate (0.479) is below the match-level one (0.517): lost
 chases usually bat all 120 balls, won chases stop early, so losses get more rows.
 """
 import numpy as np
@@ -31,9 +31,12 @@ def add_features(balls: pd.DataFrame) -> pd.DataFrame:
     # Current run rate. Undefined before the first ball, so we set it to 0 there.
     df["crr"] = np.where(balls_bowled > 0,
                          6 * df["runs_so_far"] / np.maximum(balls_bowled, 1), 0.0)
-    # 1 for IPL, 0 for T20 internationals. Lets the model learn that the two
-    # competitions convert the same match state into wins at different rates.
+    # Competition flags. Lets the model learn that IPL, men's T20Is and women's
+    # T20Is convert the same match state into wins at different rates (women's
+    # scores run lower, so needing 60 off 36 is harder there).
+    # Men's T20I is the baseline (both flags 0).
     df["is_ipl"] = (df["competition"] == "ipl").astype(int)
+    df["is_women"] = (df["competition"] == "t20i_women").astype(int)
     return df
 
 

@@ -13,7 +13,7 @@ import pandas as pd
 from src import plotstyle
 from src.config import FIG_DIR, LABEL, MATCHES_CSV, REPORTS_DIR
 from src.features import load_dataset
-from src.plotstyle import BLUE, MUTED, ORANGE
+from src.plotstyle import AQUA, BLUE, MUTED, ORANGE
 
 
 def binned_win_rate(df, col, bins):
@@ -62,10 +62,11 @@ def main():
     by_year = matches.groupby(["year", "competition"])["first_innings_runs"].agg(
         ["mean", "size"]).reset_index()
     fig, ax = plt.subplots(figsize=(8, 4))
-    for comp, color in [("ipl", BLUE), ("t20i", ORANGE)]:
+    labels = {"ipl": "IPL", "t20i": "men's T20I", "t20i_women": "women's T20I"}
+    for comp, color in [("ipl", BLUE), ("t20i", ORANGE), ("t20i_women", AQUA)]:
         part = by_year[by_year["competition"] == comp]
         ax.plot(part["year"], part["mean"], marker="o", ms=4, color=color,
-                label=comp.upper())
+                label=labels[comp])
     ax.set_xlabel("year")
     ax.set_ylabel("average first-innings score")
     ax.set_title("Scoring drift: first-innings runs by year (all splits, no labels used)")

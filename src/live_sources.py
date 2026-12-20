@@ -140,8 +140,10 @@ class ReplaySource:
         self.pending_wicket_fix = False
 
     def _true_state(self, k):
-        """Exact state after k deliveries, using the Phase 1 rules."""
-        runs = wickets = legal = 0
+        """Exact state after k deliveries, using the Phase 1 rules (including
+        penalty runs awarded before the innings)."""
+        runs = self.chase.get("penalty_runs", {}).get("pre", 0)
+        wickets = legal = 0
         for d in self.deliveries[:k]:
             runs += d["runs"]["total"]
             wickets += sum(1 for w in d.get("wickets", []) if w["kind"] not in NOT_A_WICKET)

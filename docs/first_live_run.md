@@ -4,7 +4,7 @@
 **Start time:** about **13:30 GMT = 5:30 am Pacific** (7:00 pm India). This is inferred from CricketData's public schedule countdown on 20 Dec (the countdown for another match lined up exactly with its listed start), not from an official fixture. **Confirm it on the BCCI or ICC site.**
 **Chase window:** roughly **7:10–8:50 am Pacific** (first innings ~85 min plus a ~15 min break).
 
-Why this match: it's a men's T20 international between full members, the kind of game the model was trained on, so pass `--competition t20i`. Other T20s this week are the Big Bash, ILT20, softball and women's games, which the model never saw, so its numbers there would mean nothing. A backup is the Thailand men's T20I tri-series (21 Dec, teams still TBC).
+Why this match: it's a men's T20 international between full members, the kind of game the model was trained on, so pass `--competition t20i`. Other T20s this week are the Big Bash, ILT20 and softball games, which the model never saw, so its numbers there would mean nothing. A women's T20 international would also work (`--competition t20i_women`), but a women's league game would not. A backup is the Thailand men's T20I tri-series (21 Dec, teams still TBC).
 
 ## Hit budget (free CricketData plan: 100 calls a day)
 

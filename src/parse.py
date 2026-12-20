@@ -10,12 +10,12 @@
 Usage (from the repo root):
     python -m src.parse
 Expected output (exact counts depend on the Cricsheet download date; these are
-from the 19 Dec 2026 download):
-    kept 4500 matches, skipped 428
-    skip reasons: {'dls_or_awarded': 152, 'reduced_overs': 108, 'no_result': 92,
-                   'tie': 54, 'no_second_innings': 22}
-    balls table: 496,793 rows, 20 columns
-    chase win rate (per match): 0.519
+from the 19-20 Dec 2026 download):
+    kept 6576 matches, skipped 609
+    skip reasons: {'dls_or_awarded': 222, 'reduced_overs': 162, 'no_result': 129,
+                   'tie': 67, 'no_second_innings': 26, 'inconsistent_scoring': 3}
+    balls table: 719,465 rows, 20 columns
+    chase win rate (per match): 0.508
 """
 import json
 from pathlib import Path
@@ -84,12 +84,17 @@ def parse_match(match: dict, match_id: str, competition: str) -> tuple[dict, lis
     label = int(info["outcome"]["winner"] == chasing_team)
     date = info["dates"][0]
 
-    first_innings_runs = sum(
+    # Penalty runs awarded outside any delivery are stored per innings, e.g.
+    # {"pre": 10} = the chase starts on 10 (India v Pakistan, women's WT20 2018).
+    first_pen = first.get("penalty_runs", {})
+    chase_pen = chase.get("penalty_runs", {})
+    first_innings_runs = first_pen.get("pre", 0) + first_pen.get("post", 0) + sum(
         d["runs"]["total"] for over in first.get("overs", []) for d in over["deliveries"]
     )
 
     rows = []
-    runs = wickets = legal = 0   # state BEFORE the current delivery
+    runs = chase_pen.get("pre", 0)   # state BEFORE the current delivery
+    wickets = legal = 0
     ball_index = 0
     for over in chase["overs"]:
         for k, d in enumerate(over["deliveries"], start=1):
@@ -128,7 +133,8 @@ def parse_match(match: dict, match_id: str, competition: str) -> tuple[dict, lis
         "bowling_team": bowling_team,
         "target": target,
         "first_innings_runs": first_innings_runs,
-        "final_runs": runs,
+        "chase_start_runs": chase_pen.get("pre", 0),   # penalty runs before ball 1
+        "final_runs": runs + chase_pen.get("post", 0),
         "final_wickets": wickets,
         "final_legal_balls": legal,
         "n_deliveries": ball_index,
@@ -150,6 +156,17 @@ def parse_all(raw_dir: Path = RAW_DIR) -> tuple[pd.DataFrame, pd.DataFrame, pd.D
                                 "date": match["info"]["dates"][0]})
                 continue
             m, rows = parse_match(match, match_id, competition)
+            # Data error guard: play cannot continue once the target is reached.
+            # If the file records balls after that, its target or a ball's runs is
+            # wrong and we cannot tell which, so we drop the match.
+            # Same for a label that contradicts the final score (a winner short of
+            # the target). checks.py caps how many matches this may drop, so a bug
+            # in our own label code would fail loudly instead of hiding here.
+            label_ok = (m["final_runs"] >= m["target"]) == bool(m["chase_won"])
+            if any(r["runs_so_far"] >= m["target"] for r in rows) or not label_ok:
+                skipped.append({"match_id": match_id, "reason": "inconsistent_scoring",
+                                "date": match["info"]["dates"][0]})
+                continue
             match_rows.append(m)
             ball_rows.extend(rows)
 

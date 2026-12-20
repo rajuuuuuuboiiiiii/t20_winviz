@@ -39,8 +39,14 @@ MAX_TREES = 400
 
 # Win probability must go DOWN as runs_needed / wickets / rrr go up and UP as
 # balls_remaining goes up (all else equal). +1 = increasing, -1 = decreasing.
+# crr is +1: with the target fixed, scoring more runs lowers runs_needed and
+# rrr and raises crr, so all three must agree or "more runs" can LOWER the
+# probability. With crr left free (0) that happened: 22/0 after 2 overs gave
+# 25%, 30/0 gave 18%. Holding runs_needed and balls fixed, a higher crr means
+# a higher target was already chased down this far, i.e. strong batting.
 MONOTONE = {"runs_needed": -1, "balls_remaining": 1, "wickets_lost": -1,
-            "rrr": -1, "crr": 0, "target": 0, "is_ipl": 0}
+            "rrr": -1, "crr": 1, "target": 0, "is_ipl": 0,
+            "is_women": 0}
 
 
 def make_logistic():
@@ -118,10 +124,16 @@ def main():
     results.append({"model": "gbm", "features": best_gb["features"], "n_trees": n_trees,
                     "monotonic": True, **best_gb["params"], **m})
     print(f"gbm monotonic {best_gb['params']} trees={n_trees} val log loss {m['log_loss']:.4f}")
-    # Keep the monotonic model unless it is clearly worse (> 0.001 log loss):
-    # it can never say "losing a wicket helps", which matters for the curves.
-    if m["log_loss"] <= best_gb["log_loss"] + 0.001:
-        best_gb.update(log_loss=m["log_loss"], n_trees=n_trees, monotonic=True, model=model)
+    # ALWAYS keep the monotonic model. It can never say "losing a wicket helps"
+    # or "needing more runs helps". History: the first rule was "keep it unless
+    # it is > 0.001 log loss worse". After women's T20Is were added it cost
+    # 0.0013 and was dropped; the unconstrained model then raised the chase
+    # probability after a wicket in 4.9% of validation states (worst +35
+    # points). We made monotonicity a requirement AFTER seeing that, so the
+    # change is post hoc and is disclosed in DECISIONS.md. (Once crr was also
+    # constrained the cost fell to 0.0006, inside the old rule anyway.) The
+    # unconstrained score stays in validation_results.csv for comparison.
+    best_gb.update(log_loss=m["log_loss"], n_trees=n_trees, monotonic=True, model=model)
 
     # ---------------- save
     with open(MODELS_DIR / "logistic.pkl", "wb") as f:

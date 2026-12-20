@@ -1,7 +1,7 @@
-train base rate (rows): 0.491
-train base rate (matches): 0.522
-train: always-predict-0.491 log loss = 0.6930
-valid: always-predict-0.491 log loss = 0.6912
+train base rate (rows): 0.479
+train base rate (matches): 0.517
+train: always-predict-0.479 log loss = 0.6923
+valid: always-predict-0.479 log loss = 0.6887
 
 first-innings average by year and competition:
  year competition  mean  size
@@ -12,37 +12,55 @@ first-innings average by year and competition:
  2008        t20i 136.8    12
  2009         ipl 150.3    53
  2009        t20i 160.0    43
+ 2009  t20i_women 139.0     4
  2010         ipl 165.3    59
  2010        t20i 145.4    51
+ 2010  t20i_women 131.8     4
  2011         ipl 155.6    69
  2011        t20i 147.9    20
+ 2011  t20i_women 134.0     1
  2012         ipl 158.4    73
  2012        t20i 149.2    61
+ 2012  t20i_women 111.4    29
  2013         ipl 157.0    73
  2013        t20i 164.1    39
+ 2013  t20i_women 114.4    17
  2014         ipl 163.9    57
  2014        t20i 143.5    39
+ 2014  t20i_women 118.0    40
  2015         ipl 167.4    52
  2015        t20i 154.1    43
+ 2015  t20i_women 113.9    17
  2016         ipl 164.3    56
  2016        t20i 155.5    73
+ 2016  t20i_women 127.8    32
  2017         ipl 166.7    57
  2017        t20i 164.2    50
+ 2017  t20i_women 138.3     9
  2018         ipl 172.1    57
  2018        t20i 174.5    63
+ 2018  t20i_women 124.9   107
  2019         ipl 168.3    57
  2019        t20i 148.8   184
+ 2019  t20i_women 115.5   126
  2020         ipl 169.2    56
  2020        t20i 159.2    63
+ 2020  t20i_women 139.7    45
  2021         ipl 159.3    59
  2021        t20i 144.1   266
+ 2021  t20i_women 113.0    94
  2022         ipl 171.1    74
  2022        t20i 153.0   390
+ 2022  t20i_women 121.0   187
  2023         ipl 183.0    71
  2023        t20i 145.0   315
+ 2023  t20i_women 109.8   231
  2024         ipl 190.1    70
  2024        t20i 144.4   563
+ 2024  t20i_women 118.6   329
  2025         ipl 192.4    68
  2025        t20i 153.2   474
+ 2025  t20i_women 117.5   389
  2026         ipl 196.4    70
  2026        t20i 150.9   523
+ 2026  t20i_women 126.9   415

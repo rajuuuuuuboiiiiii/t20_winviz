@@ -24,7 +24,7 @@ GROUPS = {
     "chase difficulty (runs_needed + rrr + crr)": ["runs_needed", "rrr", "crr"],
     "balls_remaining": ["balls_remaining"],
     "wickets_lost": ["wickets_lost"],
-    "is_ipl": ["is_ipl"],
+    "competition (is_ipl + is_women)": ["is_ipl", "is_women"],
 }
 
 

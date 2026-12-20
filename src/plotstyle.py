@@ -5,7 +5,8 @@ matplotlib.use("Agg")  # write files, never open windows (works on servers too)
 import matplotlib.pyplot as plt  # noqa: E402
 
 BLUE = "#257de0"     # series 1 (e.g. gradient boosting, IPL)
-ORANGE = "#f47230"   # series 2 (e.g. logistic, T20I)
+ORANGE = "#f47230"   # series 2 (e.g. logistic, men's T20I)
+AQUA = "#00b894"     # series 3 (women's T20I)
 INK = "#191919"      # main text
 MUTED = "#666666"    # secondary text, reference lines
 GRID = "#e6e6e6"

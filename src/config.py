@@ -18,10 +18,13 @@ MATCHES_CSV = PROCESSED_DIR / "matches.csv"     # one row per kept match
 SKIPPED_CSV = PROCESSED_DIR / "skipped.csv"     # every excluded match and why
 
 # ---------------------------------------------------------------- data sources
-# Cricsheet zips: IPL and men's T20 internationals, JSON format (data_version 1.3.0).
+# Cricsheet zips, JSON format (data_version 1.3.0): every IPL season since 2008,
+# and every men's and women's T20 international Cricsheet has. The key is the
+# competition name used everywhere else (folder, match_id prefix, features).
 SOURCES = {
     "ipl": "https://cricsheet.org/downloads/ipl_json.zip",
     "t20i": "https://cricsheet.org/downloads/t20s_male_json.zip",
+    "t20i_women": "https://cricsheet.org/downloads/t20s_female_json.zip",
 }
 
 # ---------------------------------------------------------------- edge-case choices (Prompt 1.2)
@@ -51,7 +54,7 @@ BASE_FEATURES = [
 # Candidates tested on top of the base set in train.py (Prompt 3.1).
 EXTRA_FEATURES = {
     "target": ["target"],     # first-innings score + 1: a proxy for pitch/era
-    "competition": ["is_ipl"],  # IPL vs T20I
+    "competition": ["is_ipl", "is_women"],  # IPL / men's T20I / women's T20I
 }
 LABEL = "chase_won"
 

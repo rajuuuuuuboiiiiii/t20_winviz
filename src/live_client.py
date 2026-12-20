@@ -200,9 +200,9 @@ def main():
     src.add_argument("--provider", choices=["cricketdata", "sportmonks"],
                      help="built-in adapter; key from CRICKETDATA_API_KEY / SPORTMONKS_API_TOKEN")
     ap.add_argument("--match-id", help="provider's match id (with --mapping)")
-    ap.add_argument("--competition", choices=["ipl", "t20i"],
+    ap.add_argument("--competition", choices=["ipl", "t20i", "t20i_women"],
                     required="--list" not in sys.argv,
-                    help="sets the model's is_ipl input")
+                    help="sets the model's is_ipl / is_women inputs")
     ap.add_argument("--faults", default="", help=f"replay only: {','.join(ReplaySource.FAULTS)}")
     ap.add_argument("--interval", type=float, default=None,
                     help="seconds between polls (default: 0 for replay, 30 for an API)")

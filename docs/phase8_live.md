@@ -42,7 +42,7 @@ Write one mapping file per provider by copying `config/live_mapping_mock.json` a
 | `target_runs` | First-innings runs + 1, **including revisions** | May show the first-innings score (off by one), or not update after DLS | If the target equals the first-innings total, add 1 in your mapping step and note it |
 | `target_overs` | 20 unless revised | May be missing entirely | If missing, the client can't detect a revision. Treat it as unknown, and don't use the model in rain-affected games |
 | `innings` | 2 = chase, 3+ = super over | Super over may be numbered 3, or flagged separately | Check a tied match's response. The client stops at innings ≥ 3 |
-| `competition` | IPL or men's T20I | Not a model input from the feed; you pass `--competition` | Don't run the model on women's games, other leagues or ODIs: it never saw them |
+| `competition` | `ipl`, `t20i` (men's) or `t20i_women` | Not read from the feed; you pass `--competition`, which sets the model's `is_ipl` / `is_women` flags | Don't run the model on other leagues (Big Bash, WPL, The Hundred) or ODIs: it never saw them. A wrong flag silently shifts every prediction |
 
 ## 8.3 The code
 

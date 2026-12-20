@@ -1,4 +1,4 @@
-"""Step 3: assertions that catch parsing mistakes (Prompt 1.4).
+"""Step 3: assertions that catch parsing mistakes (Prompt 1.4; 8 asked for, plus a 9th).
 
 Each check prints PASS or raises AssertionError with the offending rows, so a
 bug stops the pipeline instead of silently reaching the model.
@@ -7,12 +7,12 @@ Usage (from the repo root):
     python -m src.checks
 Expected output:
     PASS 1 wickets_lost in [0, 9]
-    ... (8 lines)
-    all 8 checks passed
+    ... (9 lines)
+    all checks passed
 """
 import pandas as pd
 
-from src.config import BALLS_CSV, BALLS_PER_INNINGS, MATCHES_CSV
+from src.config import BALLS_CSV, BALLS_PER_INNINGS, MATCHES_CSV, SKIPPED_CSV
 
 
 def check(condition_series: pd.Series, name: str, frame: pd.DataFrame) -> None:
@@ -22,7 +22,8 @@ def check(condition_series: pd.Series, name: str, frame: pd.DataFrame) -> None:
     print(f"PASS {name}")
 
 
-def run_checks(balls: pd.DataFrame, matches: pd.DataFrame) -> None:
+def run_checks(balls: pd.DataFrame, matches: pd.DataFrame,
+               skipped: pd.DataFrame | None = None) -> None:
     # 1. Rows are states BEFORE a ball, so the side is never already all out.
     #    Catches: counting retired-hurt as wickets, or keeping post-innings rows.
     check(balls["wickets_lost"].between(0, 9), "1 wickets_lost in [0, 9]", balls)
@@ -50,11 +51,14 @@ def run_checks(balls: pd.DataFrame, matches: pd.DataFrame) -> None:
     )
     check(monotone, "5 runs/wickets/balls never decrease within a match", balls)
 
-    # 6. Each match starts from the empty state: 0 runs, 0 wickets, 0 balls.
+    # 6. Each chase starts from 0 wickets, 0 balls, and 0 runs plus any penalty
+    #    runs awarded before the innings (2 women's T20Is start on 10 and 5).
     #    Catches: a dropped first over, or state carried over from another match.
-    first = balls[balls["ball_index"] == 0]
-    check((first["runs_so_far"] == 0) & (first["wickets_lost"] == 0)
-          & (first["legal_balls"] == 0), "6 every chase starts at 0/0 after 0 balls", first)
+    first = balls[balls["ball_index"] == 0].merge(
+        matches[["match_id", "chase_start_runs"]], on="match_id")
+    check((first["runs_so_far"] == first["chase_start_runs"]) & (first["wickets_lost"] == 0)
+          & (first["legal_balls"] == 0),
+          "6 every chase starts at 0 wickets, 0 balls, 0 runs + pre-innings penalties", first)
     assert first["match_id"].nunique() == matches["match_id"].nunique(), \
         "FAIL 6: some matches have no ball_index 0 row"
 
@@ -74,10 +78,20 @@ def run_checks(balls: pd.DataFrame, matches: pd.DataFrame) -> None:
                           f"{matches[off].head()}"
     print(f"PASS 8 target == first innings + 1 ({off.sum()} exceptions, {share:.2%})")
 
-    print("all 8 checks passed")
+    # 9. The parser drops matches whose scoring is self-contradictory. That must
+    #    stay rare (<= 0.1%). Catches: a bug in our label or run counting, which
+    #    would show up as hundreds of "inconsistent" matches silently dropped.
+    if skipped is not None:
+        n_bad = int((skipped["reason"] == "inconsistent_scoring").sum())
+        share = n_bad / (len(matches) + n_bad)
+        assert share <= 0.001, f"FAIL 9: {n_bad} matches ({share:.2%}) dropped as inconsistent"
+        print(f"PASS 9 inconsistent-scoring drops are rare ({n_bad} matches, {share:.2%})")
+
+    print("all checks passed")
 
 
 if __name__ == "__main__":
     balls = pd.read_csv(BALLS_CSV)
     matches = pd.read_csv(MATCHES_CSV)
-    run_checks(balls, matches)
+    skipped = pd.read_csv(SKIPPED_CSV)
+    run_checks(balls, matches, skipped)
