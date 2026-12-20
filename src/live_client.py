@@ -25,6 +25,7 @@ over, or after --max-polls polls.
 """
 import argparse
 import csv
+import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -193,13 +194,14 @@ def run(source, out_path: Path, competition: str, interval: float, max_polls: in
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    src = ap.add_mutually_exclusive_group(required=True)
+    src = ap.add_mutually_exclusive_group(required="--list" not in sys.argv)
     src.add_argument("--replay", help="Cricsheet JSON file to replay as a live feed")
     src.add_argument("--mapping", help="mapping JSON for an HTTP API (see config/)")
     src.add_argument("--provider", choices=["cricketdata", "sportmonks"],
                      help="built-in adapter; key from CRICKETDATA_API_KEY / SPORTMONKS_API_TOKEN")
     ap.add_argument("--match-id", help="provider's match id (with --mapping)")
-    ap.add_argument("--competition", choices=["ipl", "t20i"], required=True,
+    ap.add_argument("--competition", choices=["ipl", "t20i"],
+                    required="--list" not in sys.argv,
                     help="sets the model's is_ipl input")
     ap.add_argument("--faults", default="", help=f"replay only: {','.join(ReplaySource.FAULTS)}")
     ap.add_argument("--interval", type=float, default=None,
@@ -209,7 +211,21 @@ def main():
                     help="warn when provider_time is more than this many seconds old")
     ap.add_argument("--out", help="CSV path (default reports/live/<match_id>.csv)")
     ap.add_argument("--quiet", action="store_true", help="print only warnings and the end")
+    ap.add_argument("--list", action="store_true",
+                    help="with --provider cricketdata: list current matches (1 API call) and "
+                         "check the score key names, then exit")
     args = ap.parse_args()
+
+    if args.list:
+        if args.provider != "cricketdata":
+            ap.error("--list works with --provider cricketdata")
+        try:
+            rows = CricketDataSource("none").list_matches()
+        except SourceError as e:
+            raise SystemExit(f"cannot list: {e}")
+        for r in rows:
+            print(f"{r['id']}  [{r['type']}]  {r['name']}  |  {r['status']}")
+        return
 
     try:
         if args.replay:

@@ -73,7 +73,13 @@ def adapter_checks():
     st = sm.state_from_fixture({**fx, "rpc_target": 150, "rpc_overs": "15"})
     assert (st["target_runs"], st["target_overs"]) == (150, 15), st
     assert sm.state_from_fixture({**fx, "super_over": True})["innings"] == 3
-    print("PASS provider adapters on synthetic responses (target, revision, super over, bad keys)")
+    ck = CricketDataSource.SCORE_KEYS
+    live_score = {ck["runs"]: 10, ck["wickets"]: 0, ck["overs"]: "1.2", ck["inning"]: "A Inning 1"}
+    rows = cd.summarise([{"id": "m1", "name": "A vs B", "matchType": "t20", "status": "live",
+                          "score": [live_score]},
+                         {"id": "m2", "name": "C vs D", "matchType": "t20", "status": "upcoming"}])
+    assert [r["id"] for r in rows] == ["m1", "m2"]
+    print("PASS provider adapters on synthetic responses (target, revision, super over, bad keys, list)")
 
 
 def consistency(match_json: Path):

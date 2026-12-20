@@ -70,6 +70,7 @@ python -m src.evaluate --split test
 | `src/mock_api.py`, `src/live_selftest.py` | Phase 8: local fake API and live-vs-batch consistency test |
 | `config/live_mapping_mock.json` | where each field lives in an API response; copy one per provider |
 | `docs/phase8_live.md` | Phase 8 status, provider checklist, failure modes |
+| `docs/first_live_run.md` | step-by-step plan for the first real live match |
 | `DECISIONS.md` | every choice, the option not taken, and why |
 | `docs/walkthrough.md` | file-by-file explanation, written for interview prep |
 | `reports/` | metrics CSVs, text summaries, figures |

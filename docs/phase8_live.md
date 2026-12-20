@@ -112,7 +112,7 @@ CRICKETDATA_API_KEY=invalid-test-key python -m src.live_client --provider cricke
 
 prints `CricketData: Invalid API Key`, then `stopping: cannot recover`. The same with `--provider sportmonks` prints `HTTP 401: check the API key and your plan`.
 
-**Your first real match, on your own machine:** sign up for a CricketData free key, then:
+**Your first real match:** the full checklist, with match, times and call budget, is in `docs/first_live_run.md`. Short version, on your own machine: sign up for a CricketData free key, then:
 
 ```bash
 export CRICKETDATA_API_KEY=your-key-here

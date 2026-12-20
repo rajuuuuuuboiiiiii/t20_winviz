@@ -331,6 +331,28 @@ class CricketDataSource:
         _check_keys(match, self.MATCH_KEYS, "CricketData match")
         return self.state_from_match(match)
 
+    def list_matches(self) -> list[dict]:
+        """One call to currentMatches: every match's id, name, type and status, plus
+        a check of SCORE_KEYS against every score entry in the response. Use it
+        BEFORE match day so a wrong key name is fixed with no time pressure."""
+        body = http_get_json(self.URL.format(key=urllib.parse.quote(self.key)))
+        if body.get("status") != "success":
+            reason = str(body.get("reason", body.get("status")))
+            raise SourceError(f"CricketData: {reason}", fatal=True)
+        return self.summarise(body.get("data") or [])
+
+    def summarise(self, matches: list[dict]) -> list[dict]:
+        rows, checked = [], 0
+        for m in matches:
+            for s in m.get(self.MATCH_KEYS["score"]) or []:
+                _check_keys(s, self.SCORE_KEYS, f"CricketData score entry of {m.get('name', m.get('id'))}")
+                checked += 1
+            rows.append({"id": m.get("id"), "name": m.get("name", ""),
+                         "type": m.get("matchType", ""), "status": m.get("status", "")})
+        print(f"score keys {sorted(self.SCORE_KEYS.values())} OK on {checked} score entries"
+              if checked else "no match has a score yet: score keys NOT checked, run again later")
+        return rows
+
     def state_from_match(self, match: dict) -> dict:
         k = self.SCORE_KEYS
         scores = match.get(self.MATCH_KEYS["score"]) or []
